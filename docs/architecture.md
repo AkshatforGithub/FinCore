@@ -30,6 +30,37 @@ flowchart LR
   AI -->|tools read| DB
 ```
 
+## Service boundaries and data ownership
+
+| Service | Owns | Reads | Writes to Postgres |
+|---|---|---|---|
+| Next.js pages (browser) | UI state only | everything through `/api/*` | never directly |
+| Next.js route handlers | users, wallets, beneficiaries, transactions, ledger entries, payment intents, provider events, disputes, risk alerts, audit log | Postgres | yes: the only writer |
+| FastAPI (`/api/py/*`) | fee, interest, statement and risk rules | only the request body | no: stateless, no DB credentials |
+| Simulated provider | provider event payloads it signs | payment intents | through the webhook handler only |
+| Groq (assistant) | nothing | tool results for the acting customer | no |
+
+```mermaid
+flowchart TB
+  subgraph Customer flows
+    T[Transfer] --> LT[postTransaction]
+    TU[Top up] --> PI[(payment_intents)]
+  end
+  subgraph Provider flows
+    SIM[Signed event] --> WH[handleWebhook] --> PE[(provider_events)]
+    WH --> LT
+  end
+  subgraph Ops flows
+    REV[Reverse / resolve dispute] --> LR[reverseTransaction] --> LT
+    REC[Reconciliation] -.reads.-> PE & PI & LE
+  end
+  LT --> TX[(transactions)] & LE[(ledger_entries)] & AU[(audit_log)]
+  T -.fee quote.-> PY[FastAPI]
+  T -.after response.-> PY -.flagged.-> RA[(risk_alerts)]
+```
+
+All money movement goes through `postTransaction` (`lib/ledger.ts`); apart from the seed script's opening balances, nothing else inserts ledger entries.
+
 ## Money movement
 
 Every movement is a transaction with two or more ledger legs that sum to zero. Balances are never stored; a wallet's balance is the sum of its entries (`wallet_balances` view). Ledger entries are insert-only: a trigger rejects UPDATE and DELETE.

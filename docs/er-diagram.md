@@ -95,6 +95,7 @@ erDiagram
 |---|---|
 | Ledger is append-only | Trigger rejects UPDATE/DELETE on `ledger_entries` |
 | No zero legs | `CHECK (amount <> 0)` |
+| Every transaction balances | Deferred constraint trigger checks each transaction's entries sum to 0 at commit |
 | A retry never posts twice | `transactions.idempotency_key` unique |
 | A transaction is reversed at most once | Partial unique index on `transactions.reverses_id` |
 | A webhook is applied at most once | `provider_events.provider_event_id` unique |

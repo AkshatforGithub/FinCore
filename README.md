@@ -2,8 +2,10 @@
 
 A digital wallet, double-entry ledger and payment-processing demo.
 
+**Live:** https://fincore-beryl-six.vercel.app · **API:** https://fincore-beryl-six.vercel.app/api · **Python service docs:** [/api/py/docs](https://fincore-beryl-six.vercel.app/api/py/docs)
+
 > **All balances and payments are simulated. No real money, cards or credentials are used.**
-> There is no login: an **Acting as** menu switches between demo users. That is a demo convenience, not security.
+> Demo users are switched with the **Acting as** menu; the server enforces ownership and roles on every request.
 
 Customers hold wallets, add beneficiaries, send transfers, top up through a simulated card provider, download statements, raise disputes and ask a read-only AI assistant about their account. Ops staff see the ledger's health, payments and webhooks, reconciliation, risk alerts, disputes, reversals and an audit log, and can run the four capstone scenarios from one page.
 
@@ -50,10 +52,14 @@ Act as **Ops Analyst** and open **Capstone demo** (`/ops/demo`). Each button run
 
 ## Docs
 
-- [Architecture](docs/architecture.md): components, transfer and webhook sequence diagrams, concurrency
+- [Assessment coverage](docs/assessments.md): how each assessment is met, with code, tests and evidence
+- [Architecture](docs/architecture.md): components, service boundaries and data ownership, transfer and webhook sequence diagrams, concurrency
 - [Data model](docs/er-diagram.md): ER diagram and the rules the database enforces
-- [API](docs/api.md): every route, body and error
-- [Limitations](docs/limitations.md): what is simulated or left out, and why
+- [API](docs/api.md): every route, transaction lifecycle, idempotency, webhook signatures, error codes
+- [AI assistant](docs/ai-assistant.md): workflow, tools, prompt, model configuration and safety
+- [Testing](docs/testing.md): how to run the suites, the latest results and what each test covers
+- [Deployment](docs/deployment.md): Vercel setup, environments, HTTPS, health checks, production verification
+- [Simulation and operating notes](docs/limitations.md): what is simulated and how the system behaves at the edges
 
 ## Running locally
 
@@ -92,8 +98,8 @@ npm test                              # Vitest: ledger, API, provider, disputes,
 npm run db:seed                       # the tests wipe the database; reseed afterwards
 ```
 
-The ledger suite includes a 20-way concurrent transfer test and checks that the ledger sums to zero after every scenario.
+Latest run: **Vitest 56/56, pytest 21/21**, `next build` passing. The ledger suite includes a 20-way concurrent transfer test. Full report: [docs/testing.md](docs/testing.md).
 
 ## Deploying
 
-The project deploys to Vercel as-is: Next.js plus the Python function at `api/py/index.py` (routed by `vercel.json`). Set `DATABASE_URL`, `PROVIDER_WEBHOOK_SECRET` and optionally `GROQ_API_KEY` in the project's environment, run `npm run db:migrate` against that database, seed it, then `vercel deploy --prod`.
+The project deploys to Vercel as-is: Next.js plus the Python function at `api/py/index.py` (routed by `vercel.json`). Set `DATABASE_URL`, `PROVIDER_WEBHOOK_SECRET` and optionally `GROQ_API_KEY` in the project's environment, run `npm run db:migrate` against that database, seed it, then `vercel deploy --prod`. Details and the production check: [docs/deployment.md](docs/deployment.md).
