@@ -11,6 +11,7 @@ const customerLinks = [
   { href: "/transfer", label: "Transfer" },
   { href: "/beneficiaries", label: "Beneficiaries" },
   { href: "/transactions", label: "Transactions" },
+  { href: "/statements", label: "Statements" },
 ];
 const opsLinks: { href: string; label: string }[] = [];
 

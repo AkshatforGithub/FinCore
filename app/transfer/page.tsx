@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CustomerOnly } from "@/components/customer-only";
 import { Card, ErrorBox, PageTitle, buttonClass, inputClass } from "@/components/ui";
 import { ApiError, api, type Beneficiary, type Me } from "@/lib/client";
@@ -26,18 +26,35 @@ function TransferForm({ me }: { me: Me }) {
 
   const from = me.wallets.find((w) => w.id === fromWalletId);
   const cents = parseDollars(amountText);
+  const validForFee = cents !== null && cents > 0 && cents <= MAX;
+
+  // Fee preview from the Python service (debounced). If it's unreachable we say so;
+  // the server charges the real fee, or waives it if the service is down.
+  const [debounced, setDebounced] = useState<number | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(validForFee ? cents : null), 350);
+    return () => clearTimeout(t);
+  }, [cents, validForFee]);
+  const feeQuote = useQuery({
+    queryKey: ["fee", debounced],
+    enabled: debounced !== null,
+    retry: false,
+    queryFn: () => api<{ fee: number }>("/api/py/fees", { method: "POST", json: { amount: debounced } }),
+  });
+  const fee = debounced !== null && debounced === cents ? feeQuote.data?.fee : undefined;
+  const total = cents !== null ? cents + (fee ?? 0) : null;
   const amountError =
     !amountText ? "Enter an amount"
     : cents === null ? "Use a number with up to 2 decimals"
     : cents <= 0 ? "Amount must be more than zero"
     : cents > MAX ? `The demo limit is ${formatCents(MAX)} per transfer`
-    : from && cents > from.balance ? `Exceeds available balance (${formatCents(from.balance)})`
+    : from && (total ?? cents) > from.balance ? `Exceeds available balance (${formatCents(from.balance)})${fee ? " including the fee" : ""}`
     : null;
   const benError = !beneficiaryId ? "Choose who to pay" : null;
 
   const send = useMutation({
     mutationFn: () =>
-      api<{ transaction: { id: string }; replayed: boolean }>("/api/transfers", {
+      api<{ transaction: { id: string }; replayed: boolean; fee: number | null; feeWaived: boolean }>("/api/transfers", {
         method: "POST",
         headers: { "idempotency-key": key.current },
         json: { fromWalletId, beneficiaryId, amount: cents, note },
@@ -111,7 +128,8 @@ function TransferForm({ me }: { me: Me }) {
           {send.isSuccess && (
             <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
               {send.data.replayed ? "Already sent earlier" : "Sent"}: transaction{" "}
-              <span className="num">{send.data.transaction.id}</span>. The ledger stays balanced.{" "}
+              <span className="num">{send.data.transaction.id}</span>
+              {send.data.feeWaived ? " (fee waived: calculation service unavailable)" : ""}. The ledger stays balanced.{" "}
               <Link href="/transactions" className="underline">View transactions</Link>
             </div>
           )}
@@ -127,13 +145,20 @@ function TransferForm({ me }: { me: Me }) {
       <Card className="h-fit p-5 text-sm">
         <h2 className="mb-3 font-semibold">Summary</h2>
         <dl className="space-y-2">
-          <div className="flex justify-between"><dt className="text-slate-500">Amount</dt><dd className="num">{cents ? formatCents(cents) : "-"}</dd></div>
+          <div className="flex justify-between"><dt className="text-slate-500">Amount</dt><dd className="num">{validForFee ? formatCents(cents!) : "-"}</dd></div>
+          <div className="flex justify-between">
+            <dt className="text-slate-500">Fee</dt>
+            <dd className="num">
+              {!validForFee ? "-" : fee !== undefined ? formatCents(fee) : feeQuote.isError ? <span className="text-amber-700">unavailable</span> : "…"}
+            </dd>
+          </div>
           <div className="flex justify-between border-t border-slate-100 pt-2 font-semibold">
-            <dt>Total debit</dt><dd className="num">{cents ? formatCents(cents) : "-"}</dd>
+            <dt>Total debit</dt><dd className="num">{validForFee && total !== null ? formatCents(total) : "-"}</dd>
           </div>
         </dl>
         <p className="mt-4 text-xs text-slate-500">
-          Transfers post instantly to the double-entry ledger. Money is simulated.
+          Fee: 0.3% of the amount, min $0.10, max $5.00 (calculated by the Python service). If that service is
+          down the fee is waived. Transfers post instantly to the double-entry ledger. Money is simulated.
         </p>
         {send.error instanceof ApiError && send.error.requestId && (
           <p className="num mt-2 text-xs text-slate-400">request {send.error.requestId}</p>

@@ -3,6 +3,9 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 config({ path: [".env.local", ".env"], quiet: true });
+// Tests never depend on the Python service: point it at a closed port so fees are waived,
+// and tests that need it mock fetch explicitly.
+process.env.PY_SERVICE_URL = "http://127.0.0.1:9";
 
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./", import.meta.url)) } },
