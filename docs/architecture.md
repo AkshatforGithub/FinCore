@@ -116,16 +116,16 @@ sequenceDiagram
   Note over DB: ledger untouched
   S->>W: payment.succeeded (signed, maybe 3× at once)
   W->>W: verify HMAC + timestamp (±300 s)
-  W->>DB: BEGIN; INSERT provider_event ON CONFLICT DO NOTHING
+  W->>DB: BEGIN, then INSERT provider_event ON CONFLICT DO NOTHING
   alt duplicate event id
-    W->>DB: audit "duplicate ignored"; COMMIT
+    W->>DB: audit "duplicate ignored", then COMMIT
   else first delivery
-    W->>DB: lock intent, post topup (clearing → wallet), intent = succeeded, audit; COMMIT
+    W->>DB: lock intent, post topup (clearing → wallet), intent = succeeded, audit, then COMMIT
   end
   S->>W: settlement.failed
   W->>DB: reverse the top-up (savepoint)
   alt customer already spent it
-    W->>DB: keep intent's failure reason; reconciliation shows a break
+    W->>DB: keep intent's failure reason (reconciliation shows a break)
   end
 ```
 
