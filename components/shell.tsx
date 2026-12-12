@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api, type Me } from "@/lib/client";
+import { useState } from "react";
+import { AssistantDrawer } from "@/components/assistant";
 import { SimulatedPill } from "@/components/ui";
 
 const customerLinks = [
@@ -34,11 +36,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") });
   const people = useQuery({ queryKey: ["demo-users"], queryFn: () => api<DemoUsers>("/api/demo-user") });
   const isOps = me.data?.user.role === "ops";
+  const isCustomer = me.data?.user.role === "customer";
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const links = isOps ? opsLinks : customerLinks;
 
   async function switchUser(userId: string) {
     const { user } = await api<{ user: Me["user"] }>("/api/demo-user", { method: "POST", json: { userId } });
     qc.clear();
+    setAssistantOpen(false);
     router.push(user.role === "ops" && opsLinks[0] ? opsLinks[0].href : "/");
     router.refresh();
   }
@@ -65,6 +70,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/" className="text-lg font-bold md:hidden">FinCore</Link>
             <SimulatedPill />
           </div>
+          <div className="flex items-center gap-3">
+          {isCustomer && (
+            <button onClick={() => setAssistantOpen(true)} aria-expanded={assistantOpen}
+              className="h-10 rounded-lg border border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-800 hover:bg-indigo-100">
+              Assistant
+            </button>
+          )}
           <label className="flex items-center gap-2.5 text-sm text-slate-600">
             <span className="hidden sm:inline">Acting as</span>
             <select
@@ -80,6 +92,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               ))}
             </select>
           </label>
+          </div>
         </header>
         <nav aria-label="Main (mobile)" className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2 md:hidden">
           {links.map((l) => (
@@ -87,6 +100,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
         <main className="mx-auto w-full max-w-[1100px] flex-1 p-4 md:p-7">{children}</main>
+        {isCustomer && (
+          <AssistantDrawer key={me.data?.user.id} open={assistantOpen} onClose={() => setAssistantOpen(false)} />
+        )}
       </div>
     </div>
   );

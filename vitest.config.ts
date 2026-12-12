@@ -7,6 +7,8 @@ config({ path: [".env.local", ".env"], quiet: true });
 // and tests that need it mock fetch explicitly.
 process.env.PY_SERVICE_URL = "http://127.0.0.1:9";
 process.env.PROVIDER_WEBHOOK_SECRET ??= "test-webhook-secret";
+// The assistant uses the deterministic mock model in tests, never a real provider.
+process.env.AI_ENABLED = "false";
 
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./", import.meta.url)) } },
