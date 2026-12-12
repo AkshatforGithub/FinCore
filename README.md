@@ -52,7 +52,6 @@ Act as **Ops Analyst** and open **Capstone demo** (`/ops/demo`). Each button run
 
 ## Docs
 
-- [Assessment coverage](docs/assessments.md): how each assessment is met, with code, tests and evidence
 - [Architecture](docs/architecture.md): components, service boundaries and data ownership, transfer and webhook sequence diagrams, concurrency
 - [Data model](docs/er-diagram.md): ER diagram and the rules the database enforces
 - [API](docs/api.md): every route, transaction lifecycle, idempotency, webhook signatures, error codes
