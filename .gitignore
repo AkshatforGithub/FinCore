@@ -28,3 +28,6 @@ __pycache__/
 *.log
 coverage/
 *.pem
+
+# local working notes
+CLAUDE.md
