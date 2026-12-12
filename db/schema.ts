@@ -91,10 +91,17 @@ export const paymentIntents = pgTable("payment_intents", {
   walletId: text("wallet_id").notNull().references(() => wallets.id),
   amount: money("amount").notNull(),
   status: intentStatus("status").notNull().default("created"),
+  idempotencyKey: text("idempotency_key").notNull().unique(),
+  createdBy: text("created_by").notNull(),
   transactionId: text("transaction_id").references(() => transactions.id),
   settledAmount: money("settled_amount"),
+  failureReason: text("failure_reason"),
   createdAt: createdAt(),
-}, (t) => [check("payment_intents_amount_positive", sql`${t.amount} > 0`)]);
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check("payment_intents_amount_positive", sql`${t.amount} > 0`),
+  index("payment_intents_created_at").on(t.createdAt),
+]);
 
 export const providerEvents = pgTable("provider_events", {
   id: text("id").primaryKey(),
@@ -102,8 +109,9 @@ export const providerEvents = pgTable("provider_events", {
   type: text("type").notNull(),
   intentId: text("intent_id").notNull(),
   payload: jsonb("payload").notNull(),
+  outcome: text("outcome").notNull(), // what the receiver did with it: applied | ignored: <reason>
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [index("provider_events_intent").on(t.intentId)]);
 
 export const disputes = pgTable("disputes", {
   id: text("id").primaryKey(),

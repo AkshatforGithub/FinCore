@@ -120,35 +120,34 @@ export async function postTransaction(input: PostInput): Promise<PostResult> {
   }
 }
 
-/** Reverse a posted transaction once by posting its mirror image. */
+/** Reverse a posted transaction inside an existing DB transaction by posting its mirror image. */
+export async function reverseInTx(tx: Tx, transactionId: string, actor: string, description?: string): Promise<PostResult> {
+  const [orig] = await tx.select().from(transactions).where(eq(transactions.id, transactionId)).for("update");
+  if (!orig) throw new AppError("NOT_FOUND", "Transaction not found", 404);
+  if (orig.status === "reversed") throw new AppError("ALREADY_REVERSED", "Transaction was already reversed", 409);
+  if (orig.status !== "posted" || orig.type === "reversal") {
+    throw new AppError("NOT_REVERSIBLE", "Only posted, non-reversal transactions can be reversed", 409);
+  }
+  const entries = await tx.select().from(ledgerEntries).where(eq(ledgerEntries.transactionId, orig.id));
+  const result = await postInTx(tx, {
+    type: "reversal",
+    idempotencyKey: `reverse-${orig.id}`,
+    description: description ?? `Reversal of ${orig.id}`,
+    initiatedBy: actor,
+    reversesId: orig.id,
+    legs: entries.map((e) => ({ walletId: e.walletId, amount: -e.amount })),
+  });
+  await tx
+    .update(transactions)
+    .set({ status: "reversed" })
+    .where(and(eq(transactions.id, orig.id), eq(transactions.status, "posted")));
+  return result;
+}
+
+/** Reverse a posted transaction once. A second attempt fails with ALREADY_REVERSED. */
 export async function reverseTransaction(transactionId: string, actor: string): Promise<PostResult> {
   try {
-    return await db.transaction(async (tx) => {
-      const [orig] = await tx
-        .select()
-        .from(transactions)
-        .where(eq(transactions.id, transactionId))
-        .for("update");
-      if (!orig) throw new AppError("NOT_FOUND", "Transaction not found", 404);
-      if (orig.status === "reversed") throw new AppError("ALREADY_REVERSED", "Transaction was already reversed", 409);
-      if (orig.status !== "posted" || orig.type === "reversal") {
-        throw new AppError("NOT_REVERSIBLE", "Only posted, non-reversal transactions can be reversed", 409);
-      }
-      const entries = await tx.select().from(ledgerEntries).where(eq(ledgerEntries.transactionId, orig.id));
-      const result = await postInTx(tx, {
-        type: "reversal",
-        idempotencyKey: `reverse-${orig.id}`,
-        description: `Reversal of ${orig.id}`,
-        initiatedBy: actor,
-        reversesId: orig.id,
-        legs: entries.map((e) => ({ walletId: e.walletId, amount: -e.amount })),
-      });
-      await tx
-        .update(transactions)
-        .set({ status: "reversed" })
-        .where(and(eq(transactions.id, orig.id), eq(transactions.status, "posted")));
-      return result;
-    });
+    return await db.transaction((tx) => reverseInTx(tx, transactionId, actor));
   } catch (err) {
     if (isUniqueViolation(err)) throw new AppError("ALREADY_REVERSED", "Transaction was already reversed", 409);
     throw err;

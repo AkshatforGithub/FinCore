@@ -13,6 +13,12 @@ if (!url) throw new Error("DATABASE_URL is not set");
 const globalForDb = globalThis as unknown as { pool?: Pool };
 export const pool = globalForDb.pool ?? new Pool({ connectionString: url });
 if (process.env.NODE_ENV !== "production") globalForDb.pool = pool;
+// Neon can drop idle connections. Without a listener the pool's 'error' event crashes the process;
+// the pool discards the broken client and opens a new one on the next query.
+if (pool.listenerCount("error") === 0) {
+  pool.on("error", (err: Error) =>
+    console.log(JSON.stringify({ level: "warn", msg: "idle db connection dropped", error: String(err) })));
+}
 
 export const db = drizzle(pool, { schema });
 export type Db = typeof db;

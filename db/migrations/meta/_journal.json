@@ -15,6 +15,13 @@
       "when": 1797059930505,
       "tag": "0001_ledger_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797072298964,
+      "tag": "0002_provider",
+      "breakpoints": true
     }
   ]
 }

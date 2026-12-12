@@ -43,3 +43,24 @@ export type Txn = {
   createdAt: string;
 };
 export type Beneficiary = { id: string; nickname: string; walletId: string; walletName: string; ownerName: string };
+
+export type IntentStatus = "created" | "succeeded" | "failed" | "settled";
+export type Topup = {
+  id: string; walletId: string; amount: number; status: IntentStatus; transactionId: string | null;
+  settledAmount: number | null; failureReason: string | null; createdAt: string; updatedAt: string;
+};
+export type SimAction = "succeed" | "fail" | "settle" | "settle_short" | "settlement_failed" | "replay";
+export type Delivery =
+  | { ok: true; duplicate: boolean; outcome: string; intentStatus?: string }
+  | { ok: false; code: string; message: string };
+export type SimResult = { event: { id: string; type: string }; deliveries: Delivery[] };
+export type ReconRow = {
+  intentId: string; walletId: string; ownerName: string; amount: number; intentStatus: IntentStatus;
+  providerState: string; providerAmount: number | null; expectedLedger: number; ledgerNet: number;
+  status: "matched" | "pending" | "break"; note: string; failureReason: string | null; transactionId: string | null;
+  eventCount: number; createdAt: string;
+};
+export type ReconSummary = {
+  intents: number; matched: number; pending: number; breaks: number;
+  ledgerTotal: number; ledgerBalanced: boolean; clearingBalance: number;
+};

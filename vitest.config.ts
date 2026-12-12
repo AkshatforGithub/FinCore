@@ -6,6 +6,7 @@ config({ path: [".env.local", ".env"], quiet: true });
 // Tests never depend on the Python service: point it at a closed port so fees are waived,
 // and tests that need it mock fetch explicitly.
 process.env.PY_SERVICE_URL = "http://127.0.0.1:9";
+process.env.PROVIDER_WEBHOOK_SECRET ??= "test-webhook-secret";
 
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./", import.meta.url)) } },
