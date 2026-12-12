@@ -51,15 +51,20 @@ export type TxnRow = {
 
 type RawTxn = {
   id: string; type: TxnRow["type"]; status: TxnRow["status"]; description: string;
-  reverses_id: string | null; reversed_by: string | null; created_at: string | Date; net: string;
+  reverses_id: string | null; reversed_by: string | null; created_at: string | Date; net: string; cursor_ts: string;
 };
 
-function encodeCursor(createdAt: string, id: string) {
+// Cursors carry the row's created_at with full microsecond precision (as Postgres stores it).
+// A JS Date only keeps milliseconds, which would skip rows that share a millisecond.
+export const cursorTs = (col: ReturnType<typeof sql>) =>
+  sql`to_char(${col} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+
+export function encodeCursor(createdAt: string, id: string) {
   return Buffer.from(`${createdAt}|${id}`).toString("base64url");
 }
-function decodeCursor(cursor: string): { createdAt: string; id: string } {
+export function decodeCursor(cursor: string): { createdAt: string; id: string } {
   const [createdAt, id] = Buffer.from(cursor, "base64url").toString().split("|");
-  if (!createdAt || !id || Number.isNaN(Date.parse(createdAt))) throw new AppError("INVALID_CURSOR", "Bad cursor");
+  if (!createdAt || !id || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(createdAt)) throw new AppError("INVALID_CURSOR", "Bad cursor");
   return { createdAt, id };
 }
 
@@ -89,7 +94,7 @@ function toRow(r: RawTxn, cp: Map<string, string>): TxnRow {
 }
 
 const TXN_SELECT = sql`
-  select t.id, t.type, t.status, t.description, t.reverses_id, t.created_at,
+  select t.id, t.type, t.status, t.description, t.reverses_id, t.created_at, ${cursorTs(sql`t.created_at`)} as cursor_ts,
          (select r.id from transactions r where r.reverses_id = t.id) as reversed_by,
          sum(e.amount)::bigint as net
   from transactions t
@@ -111,10 +116,10 @@ export async function listTransactions(
     order by t.created_at desc, t.id desc
     limit ${limit + 1}`);
   const page = rows.rows.slice(0, limit);
+  const lastRaw = page.at(-1);
   const cp = await counterparties(userId, page.map((r) => r.id));
   const items = page.map((r) => toRow(r, cp));
-  const last = items.at(-1);
-  return { items, nextCursor: rows.rows.length > limit && last ? encodeCursor(last.createdAt, last.id) : null };
+  return { items, nextCursor: rows.rows.length > limit && lastRaw ? encodeCursor(lastRaw.cursor_ts, lastRaw.id) : null };
 }
 
 export async function getTransaction(userId: string, id: string) {

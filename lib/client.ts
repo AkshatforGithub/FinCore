@@ -64,3 +64,18 @@ export type ReconSummary = {
   intents: number; matched: number; pending: number; breaks: number;
   ledgerTotal: number; ledgerBalanced: boolean; clearingBalance: number;
 };
+
+export type Dispute = {
+  id: string; transactionId: string; reason: string; status: "open" | "resolved" | "rejected";
+  resolutionNote: string | null; reversalId: string | null; createdAt: string; resolvedAt: string | null;
+  openedBy: string; openedByName: string; resolvedByName: string | null;
+  txnType: string; txnStatus: Txn["status"]; txnNote: string; amount: number;
+};
+export type OpsTxn = {
+  id: string; type: Txn["type"]; status: Txn["status"]; description: string; initiatedBy: string;
+  amount: number; reversesId: string | null; reversedById: string | null; createdAt: string;
+  legs: { walletId: string; owner: string | null; amount: number }[]; openDisputeId: string | null;
+};
+export type AuditEntry = {
+  id: string; actor: string; action: string; entity: string; entityId: string; data: unknown; createdAt: string;
+};

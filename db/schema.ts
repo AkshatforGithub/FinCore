@@ -120,8 +120,15 @@ export const disputes = pgTable("disputes", {
   reason: text("reason").notNull(),
   status: disputeStatus("status").notNull().default("open"),
   resolutionNote: text("resolution_note"),
+  resolvedBy: text("resolved_by").references(() => users.id),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  reversalId: text("reversal_id").references(() => transactions.id),
   createdAt: createdAt(),
-});
+}, (t) => [
+  // At most one open dispute per transaction.
+  uniqueIndex("disputes_one_open").on(t.transactionId).where(sql`${t.status} = 'open'`),
+  index("disputes_created_at").on(t.createdAt),
+]);
 
 export const riskAlerts = pgTable("risk_alerts", {
   id: text("id").primaryKey(),

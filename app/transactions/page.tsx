@@ -3,6 +3,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { CustomerOnly } from "@/components/customer-only";
+import { DisputeDialog, canDispute } from "@/components/dispute-dialog";
 import { TxnTable } from "@/components/txn-table";
 import { Card, Empty, ErrorBox, PageTitle, Skeleton, secondaryButtonClass } from "@/components/ui";
 import { api, type Txn } from "@/lib/client";
@@ -11,6 +12,7 @@ const statuses = ["", "posted", "pending", "failed", "reversed"] as const;
 
 function Transactions() {
   const [status, setStatus] = useState<(typeof statuses)[number]>("");
+  const [disputing, setDisputing] = useState<Txn | null>(null);
   const q = useInfiniteQuery({
     queryKey: ["transactions", "list", status],
     initialPageParam: "",
@@ -44,7 +46,11 @@ function Transactions() {
         <Empty>No transactions{status ? ` with status “${status}”` : ""}.</Empty>
       ) : (
         <>
-          <TxnTable items={items} />
+          <TxnTable items={items} actions={(t) => canDispute(t) ? (
+            <button className="text-sm font-medium text-indigo-700 hover:underline" onClick={() => setDisputing(t)}>
+              Dispute
+            </button>
+          ) : null} />
           {q.hasNextPage && (
             <div className="flex justify-center border-t border-slate-100 p-4">
               <button className={secondaryButtonClass} onClick={() => q.fetchNextPage()} disabled={q.isFetchingNextPage}>
@@ -54,6 +60,7 @@ function Transactions() {
           )}
         </>
       )}
+      {disputing && <DisputeDialog txn={disputing} onClose={() => setDisputing(null)} />}
     </Card>
   );
 }

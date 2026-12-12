@@ -13,12 +13,16 @@ const customerLinks = [
   { href: "/beneficiaries", label: "Beneficiaries" },
   { href: "/transactions", label: "Transactions" },
   { href: "/statements", label: "Statements" },
+  { href: "/disputes", label: "Disputes" },
 ];
 const opsLinks = [
   { href: "/ops", label: "Overview" },
+  { href: "/ops/transactions", label: "Transactions" },
+  { href: "/ops/disputes", label: "Disputes" },
   { href: "/ops/payments", label: "Payments" },
   { href: "/ops/reconciliation", label: "Reconciliation" },
   { href: "/ops/risk", label: "Risk alerts" },
+  { href: "/ops/audit", label: "Audit log" },
 ];
 
 type DemoUsers = { users: { id: string; name: string; role: string }[] };

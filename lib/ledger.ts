@@ -145,9 +145,9 @@ export async function reverseInTx(tx: Tx, transactionId: string, actor: string, 
 }
 
 /** Reverse a posted transaction once. A second attempt fails with ALREADY_REVERSED. */
-export async function reverseTransaction(transactionId: string, actor: string): Promise<PostResult> {
+export async function reverseTransaction(transactionId: string, actor: string, description?: string): Promise<PostResult> {
   try {
-    return await db.transaction((tx) => reverseInTx(tx, transactionId, actor));
+    return await db.transaction((tx) => reverseInTx(tx, transactionId, actor, description));
   } catch (err) {
     if (isUniqueViolation(err)) throw new AppError("ALREADY_REVERSED", "Transaction was already reversed", 409);
     throw err;
