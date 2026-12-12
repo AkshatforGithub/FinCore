@@ -25,6 +25,7 @@ const opsLinks = [
   { href: "/ops/reconciliation", label: "Reconciliation" },
   { href: "/ops/risk", label: "Risk alerts" },
   { href: "/ops/audit", label: "Audit log" },
+  { href: "/ops/demo", label: "Capstone demo" },
 ];
 
 type DemoUsers = { users: { id: string; name: string; role: string }[] };
