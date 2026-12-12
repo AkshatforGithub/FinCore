@@ -1,9 +1,6 @@
-import { config } from "dotenv";
-config({ path: [".env.local", ".env"], quiet: true });
-
-const { db, pool } = await import("@/lib/db");
-const s = await import("@/db/schema");
-const { sql } = await import("drizzle-orm");
+import { sql } from "drizzle-orm";
+import * as s from "@/db/schema";
+import { db } from "@/lib/db";
 
 // Fixed ids so the demo, tests and docs can refer to them.
 const SEED = {
@@ -22,6 +19,7 @@ const SEED = {
   openingBalances: { w_alice_main: 150_000, w_alice_savings: 500_000, w_bob_main: 80_000 },
 };
 
+export async function seed() {
 await db.transaction(async (tx) => {
   // TRUNCATE skips the append-only row trigger, which is what a full reset needs.
   await tx.execute(sql`TRUNCATE audit_log, risk_alerts, disputes, provider_events, payment_intents,
@@ -44,6 +42,4 @@ await db.transaction(async (tx) => {
     ]);
   }
 });
-
-console.log("Seeded demo users, wallets and opening balances.");
-await pool.end();
+}
